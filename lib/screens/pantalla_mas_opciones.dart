@@ -61,12 +61,7 @@ class _PantallaMasOpcionesState extends State<PantallaMasOpciones> {
               ),
               child: Column(
                 children: [
-                  /*_buildConfigItem(
-                    icon: Icons.person_outlined,
-                    title: 'Perfil de usuario',
-                    onTap: () {},
-                  ),
-                  _buildDivider(),*/
+
                   _buildConfigItem(
                     icon: Icons.inventory_2_outlined,
                     title: 'Usuarios',
@@ -79,12 +74,6 @@ class _PantallaMasOpcionesState extends State<PantallaMasOpciones> {
                       );
                     },
                   ),
-                  /*_buildDivider(),
-                  _buildConfigItem(
-                    icon: Icons.local_offer_outlined,
-                    title: 'Sucursales',
-                    onTap: () {},
-                  ),*/
                   _buildDivider(),
                   _buildConfigItem(
                     icon: Icons.settings_outlined,
@@ -114,7 +103,6 @@ class _PantallaMasOpcionesState extends State<PantallaMasOpciones> {
                     },
                   ),
 
-                  // Nueva opción: Apartados
                   _buildDivider(),
                   _buildConfigItem(
                     icon: Icons.bookmark_outline,

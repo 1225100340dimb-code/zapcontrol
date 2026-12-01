@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:zapcontrol/models/usuarios.dart';
 import 'package:zapcontrol/screens/pantalla_de_inicio.dart';
 import 'package:zapcontrol/screens/pantalla_mas_opciones.dart';
 import 'package:zapcontrol/screens/productos_screen.dart';

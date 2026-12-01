@@ -1,16 +1,19 @@
+
 import 'package:flutter/material.dart';
-import 'package:zapcontrol/models/venta_registrada.dart';
 import 'package:zapcontrol/screens/ticket_venta.dart';
 
 class PantallaVentaRegistrada extends StatelessWidget {
-  const PantallaVentaRegistrada({super.key});
+  final Map<String, dynamic>? datosVenta;
+
+  const PantallaVentaRegistrada({
+    super.key,
+    this.datosVenta,
+  });
 
   @override
   Widget build(BuildContext context) {
-    const venta = VentaRegistrada(
-      mensaje: '¡Venta registrada exitosamente!',
-      folio: 'V-00125',
-    );
+    final String folio =
+        datosVenta?['folio']?.toString() ?? 'Pendiente';
 
     return Scaffold(
       body: Padding(
@@ -29,10 +32,10 @@ class PantallaVentaRegistrada extends StatelessWidget {
               ),
             ),
             const SizedBox(height: 24),
-            Text(
-              venta.mensaje,
+            const Text(
+              '¡Venta registrada exitosamente!',
               textAlign: TextAlign.center,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 22,
                 fontWeight: FontWeight.bold,
                 color: Color(0xFF111827),
@@ -40,14 +43,14 @@ class PantallaVentaRegistrada extends StatelessWidget {
             ),
             const SizedBox(height: 12),
             Text(
-              'Folio: ${venta.folio}',
+              'Folio: $folio',
               style: const TextStyle(
                 fontSize: 14,
                 color: Color(0xFF5B6577),
               ),
             ),
             const SizedBox(height: 28),
-            
+
             SizedBox(
               width: double.infinity,
               height: 52,
@@ -56,7 +59,9 @@ class PantallaVentaRegistrada extends StatelessWidget {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (context) => TicketVenta(),
+                      builder: (context) => TicketVenta(
+                        datosVenta: datosVenta,
+                      ),
                     ),
                   );
                 },
@@ -77,9 +82,9 @@ class PantallaVentaRegistrada extends StatelessWidget {
                 ),
               ),
             ),
-            
+
             const SizedBox(height: 14),
-            
+
             SizedBox(
               width: double.infinity,
               height: 52,

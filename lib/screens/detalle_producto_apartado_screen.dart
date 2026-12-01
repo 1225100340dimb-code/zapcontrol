@@ -54,14 +54,28 @@ class _DetalleProductoApartadoScreenState
     final talla = tallaActual;
 
     if (talla == null || talla.stock <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Esta talla no tiene existencias disponibles'),
+        ),
+      );
       return;
     }
 
     if (cantidad > talla.stock) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
+          content: Text('La cantidad supera las existencias disponibles'),
+        ),
+      );
+      return;
+    }
+
+    if (talla.idVariante == null || talla.idVariante! <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
           content: Text(
-            'La cantidad supera las existencias disponibles',
+            'No se encontró la variante del producto. Verifica sus datos.',
           ),
         ),
       );
@@ -74,7 +88,6 @@ class _DetalleProductoApartadoScreenState
         color: colorSeleccionado,
         talla: talla,
         cantidad: cantidad,
-        idVariante: talla.idVariante,
       ),
     );
 
@@ -89,6 +102,14 @@ class _DetalleProductoApartadoScreenState
 
   @override
   Widget build(BuildContext context) {
+    final Color bgColor =
+        StyleColors.categoriaFondo[widget.producto.categoria] ??
+            Colors.grey.shade100;
+
+    final Color txtColor =
+        StyleColors.categoriaTexto[widget.producto.categoria] ??
+            Colors.grey.shade700;
+
     final talla = tallaActual;
     final stock = talla?.stock ?? 0;
 
@@ -97,11 +118,23 @@ class _DetalleProductoApartadoScreenState
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
+        leadingWidth: 40,
+        titleSpacing: 0,
+        leading: IconButton(
+          onPressed: () {
+            Navigator.pop(context);
+          },
+          icon: const Icon(
+            Icons.arrow_back_ios_outlined,
+            color: Colors.black87,
+          ),
+        ),
         title: const Text(
-          'Seleccionar producto',
+          'Detalle del producto',
           style: TextStyle(
             color: Colors.black87,
             fontWeight: FontWeight.bold,
+            fontSize: 22,
           ),
         ),
       ),
@@ -110,9 +143,10 @@ class _DetalleProductoApartadoScreenState
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            // Imagen del producto
             Container(
               width: double.infinity,
-              height: 190,
+              height: 180,
               decoration: BoxDecoration(
                 color: Colors.grey.shade50,
                 borderRadius: BorderRadius.circular(16),
@@ -123,150 +157,359 @@ class _DetalleProductoApartadoScreenState
               child: Center(
                 child: Image.asset(
                   'assets/images/${colorSeleccionado.imagen}',
-                  errorBuilder: (_, _, _) =>
-                      const Icon(
-                    Icons.image_not_supported,
-                    size: 50,
-                  ),
+                  errorBuilder: (context, error, stackTrace) {
+                    return const Icon(
+                      Icons.image_not_supported,
+                      size: 50,
+                      color: Colors.grey,
+                    );
+                  },
                 ),
               ),
             ),
 
-            const SizedBox(height: 18),
+            const SizedBox(height: 16),
 
+            // Nombre del producto
             Text(
-              '${widget.producto.marca} ${widget.producto.modelo}',
+              widget.producto.modelo,
               style: const TextStyle(
-                fontSize: 22,
                 fontWeight: FontWeight.bold,
+                fontSize: 22,
+                color: Colors.black87,
               ),
             ),
 
-            const SizedBox(height: 5),
+            const SizedBox(height: 4),
 
             Text(
               'SKU: ${widget.producto.sku}',
               style: TextStyle(
-                color: Colors.grey.shade600,
+                color: Colors.grey.shade500,
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
               ),
             ),
 
             const SizedBox(height: 12),
 
-            Text(
-              '\$${widget.producto.precio.toStringAsFixed(2)}',
-              style: const TextStyle(
-                fontSize: 23,
-                fontWeight: FontWeight.bold,
-              ),
+            // Precio y disponibilidad
+            Row(
+              children: [
+                Text(
+                  '\$${widget.producto.precio.toStringAsFixed(2)}',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 22,
+                    color: Colors.black87,
+                  ),
+                ),
+
+                const SizedBox(width: 12),
+
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 10,
+                    vertical: 4,
+                  ),
+                  decoration: BoxDecoration(
+                    color: stock > 0
+                        ? Colors.green.shade50
+                        : Colors.red.shade50,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    stock > 0 ? 'En existencia' : 'Agotado',
+                    style: TextStyle(
+                      color: stock > 0 ? Colors.green : Colors.red,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
             ),
 
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
 
+            // Colores disponibles
             const Text(
-              'Selecciona un color',
+              'Colores disponibles',
               style: TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 16,
+                color: Colors.grey,
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
               ),
             ),
 
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
 
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: widget.producto.colores.map((color) {
-                final seleccionado = color == colorSeleccionado;
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: widget.producto.colores.map((colorObj) {
+                  final bool isColorSelected =
+                      colorObj == colorSeleccionado;
 
-                return ChoiceChip(
-                  label: Text(color.color),
-                  selected: seleccionado,
-                  selectedColor: Colors.blue.shade100,
-                  onSelected: (_) {
-                    setState(() {
-                      colorSeleccionado = color;
-                      tallaSeleccionada = color.tallas.isNotEmpty
-                          ? color.tallas.first.talla
-                          : '';
-                      cantidad = 1;
-                    });
-                  },
-                );
-              }).toList(),
+                  return GestureDetector(
+                    onTap: () {
+                      setState(() {
+                        colorSeleccionado = colorObj;
+
+                        tallaSeleccionada =
+                            colorObj.tallas.isNotEmpty
+                                ? colorObj.tallas.first.talla
+                                : '';
+
+                        cantidad = 1;
+                      });
+                    },
+                    child: Container(
+                      margin: const EdgeInsets.only(right: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 6,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isColorSelected
+                            ? Colors.blue.shade50
+                            : Colors.grey.shade100,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: isColorSelected
+                              ? Colors.blue.shade300
+                              : Colors.transparent,
+                        ),
+                      ),
+                      child: Text(
+                        colorObj.color,
+                        style: TextStyle(
+                          color: isColorSelected
+                              ? Colors.blue.shade700
+                              : Colors.black87,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
             ),
 
-            const SizedBox(height: 24),
+            const SizedBox(height: 20),
 
+            // Tallas disponibles
             const Text(
-              'Selecciona una talla',
+              'Tallas disponibles',
               style: TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 16,
+                color: Colors.grey,
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
               ),
             ),
 
-            const SizedBox(height: 10),
+            const SizedBox(height: 8),
 
-            if (colorSeleccionado.tallas.isEmpty)
-              const Text(
-                'No hay tallas registradas para este color',
-              )
-            else
-              Wrap(
-                spacing: 8,
-                runSpacing: 8,
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
                 children: colorSeleccionado.tallas.map((tallaObj) {
-                  final seleccionado =
+                  final bool isSelected =
                       tallaObj.talla == tallaSeleccionada;
 
-                  return ChoiceChip(
-                    label: Text(
-                      '${tallaObj.talla} (${tallaObj.stock})',
-                    ),
-                    selected: seleccionado,
-                    selectedColor: Colors.blue.shade100,
-                    onSelected: (_) {
+                  return GestureDetector(
+                    onTap: () {
                       setState(() {
                         tallaSeleccionada = tallaObj.talla;
                         cantidad = 1;
                       });
                     },
+                    child: Container(
+                      margin: const EdgeInsets.only(right: 8),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: isSelected
+                            ? Colors.blue.shade50
+                            : Colors.grey.shade100,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: isSelected
+                              ? Colors.blue.shade300
+                              : Colors.transparent,
+                        ),
+                      ),
+                      child: Text(
+                        tallaObj.talla,
+                        style: TextStyle(
+                          color: isSelected
+                              ? Colors.blue.shade700
+                              : Colors.black87,
+                          fontWeight: FontWeight.bold,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
                   );
                 }).toList(),
               ),
+            ),
+
+            const SizedBox(height: 20),
+
+            // Cantidad
+            const Text(
+              'Cantidad',
+              style: TextStyle(
+                color: Colors.grey,
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+
+            const SizedBox(height: 8),
+
+            Row(
+              mainAxisAlignment: MainAxisAlignment.start,
+              children: [
+                const Text(
+                  'Cantidad:',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+
+                ElevatedButton(
+                  onPressed: cantidad > 1
+                      ? () {
+                          setState(() {
+                            cantidad--;
+                          });
+                        }
+                      : null,
+                  style: ElevatedButton.styleFrom(
+                    shape: const CircleBorder(),
+                    padding: const EdgeInsets.all(12),
+                    backgroundColor: Colors.blue,
+                    foregroundColor: Colors.white,
+                    elevation: 2,
+                  ),
+                  child: const Icon(
+                    Icons.remove,
+                    size: 20,
+                  ),
+                ),
+
+                Text(
+                  '$cantidad',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.bold,
+                    fontSize: 18,
+                    fontStyle: FontStyle.italic,
+                  ),
+                ),
+
+                ElevatedButton(
+                  onPressed: cantidad < stock
+                      ? () {
+                          setState(() {
+                            cantidad++;
+                          });
+                        }
+                      : null,
+                  style: ElevatedButton.styleFrom(
+                    shape: const CircleBorder(),
+                    padding: const EdgeInsets.all(12),
+                    backgroundColor: Colors.blue,
+                    foregroundColor: Colors.white,
+                    elevation: 2,
+                  ),
+                  child: const Icon(
+                    Icons.add,
+                    size: 20,
+                  ),
+                ),
+              ],
+            ),
 
             const SizedBox(height: 24),
 
+            // Información adicional
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
                 color: Colors.grey.shade50,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(16),
                 border: Border.all(
                   color: Colors.grey.shade200,
                 ),
               ),
               child: Column(
                 children: [
-                  _filaDetalle(
-                    'Color',
-                    colorSeleccionado.color,
+                  _buildDetailRow(
+                    'Existencia total (Global)',
+                    '${colorSeleccionado.stockTotal} pzas',
                   ),
-                  const Divider(height: 22),
-                  _filaDetalle(
-                    'Talla',
-                    tallaSeleccionada,
+
+                  const Divider(
+                    height: 24,
+                    color: Colors.grey,
                   ),
-                  const Divider(height: 22),
-                  _filaDetalle(
-                    'Existencias disponibles',
-                    '$stock piezas',
+
+                  _buildDetailRow(
+                    'Stock en ${colorSeleccionado.color} - Talla $tallaSeleccionada',
+                    '$stock pzas',
                   ),
-                  const Divider(height: 22),
-                  _filaDetalle(
-                    'Importe',
-                    '\$${(widget.producto.precio * cantidad).toStringAsFixed(2)}',
+
+                  const Divider(
+                    height: 24,
+                    color: Colors.grey,
+                  ),
+
+                  _buildDetailRow(
+                    'Código de barras',
+                    talla?.codigoBarras ?? '',
+                  ),
+
+                  const Divider(
+                    height: 24,
+                    color: Colors.grey,
+                  ),
+
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Categoría',
+                        style: TextStyle(
+                          color: Colors.grey,
+                          fontSize: 14,
+                        ),
+                      ),
+
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          color: bgColor,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(
+                          widget.producto.categoria,
+                          style: TextStyle(
+                            color: txtColor,
+                            fontSize: 12,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -274,93 +517,58 @@ class _DetalleProductoApartadoScreenState
 
             const SizedBox(height: 24),
 
-            const Text(
-              'Cantidad',
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 16,
-              ),
-            ),
-
-            const SizedBox(height: 10),
-
-            Row(
-              children: [
-                IconButton.filled(
-                  onPressed: cantidad > 1
-                      ? () => setState(() => cantidad--)
-                      : null,
-                  icon: const Icon(Icons.remove),
-                ),
-
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 20,
-                  ),
-                  child: Text(
-                    '$cantidad',
-                    style: const TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.bold,
-                    ),
-                  ),
-                ),
-
-                IconButton.filled(
-                  onPressed: cantidad < stock
-                      ? () => setState(() => cantidad++)
-                      : null,
-                  icon: const Icon(Icons.add),
-                ),
-              ],
-            ),
-
-            const SizedBox(height: 28),
-
+            // Botón para agregar al apartado
             SizedBox(
               width: double.infinity,
-              height: 52,
-              child: ElevatedButton.icon(
+              height: 50,
+              child: ElevatedButton(
                 onPressed: stock > 0 ? _agregarApartado : null,
-                icon: const Icon(Icons.add_shopping_cart),
-                label: const Text(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: StyleColors.resaltado,
+                  foregroundColor: Colors.white,
+                  disabledBackgroundColor: Colors.grey.shade300,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  elevation: 0,
+                ),
+                child: const Text(
                   'Agregar al apartado',
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: StyleColors.resaltado,
-                  foregroundColor: Colors.white,
-                  disabledBackgroundColor: Colors.grey.shade300,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
-                  ),
-                ),
               ),
             ),
+
+            const SizedBox(height: 12),
           ],
         ),
       ),
     );
   }
 
-  Widget _filaDetalle(String titulo, String valor) {
+  Widget _buildDetailRow(String label, String value) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.spaceBetween,
       children: [
         Text(
-          titulo,
-          style: TextStyle(
-            color: Colors.grey.shade600,
+          label,
+          style: const TextStyle(
+            color: Colors.grey,
+            fontSize: 14,
           ),
         ),
-        Text(
-          valor,
-          style: const TextStyle(
-            fontWeight: FontWeight.bold,
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            style: const TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: 15,
+              color: Colors.black87,
+            ),
           ),
         ),
       ],

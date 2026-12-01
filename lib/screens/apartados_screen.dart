@@ -1,6 +1,8 @@
+
 import 'package:flutter/material.dart';
 import 'package:zapcontrol/models/apartado.dart';
 import 'package:zapcontrol/services/api_service.dart';
+import 'package:zapcontrol/services/servicio_auth.dart';
 import 'package:zapcontrol/screens/nuevo_apartado_screen.dart';
 import 'package:zapcontrol/screens/detalle_apartado_screen.dart';
 import 'package:zapcontrol/data/carrito_apartado_data.dart';
@@ -16,7 +18,11 @@ class _ApartadosScreenState extends State<ApartadosScreen> {
   final TextEditingController _searchController = TextEditingController();
 
   List<Apartado> _apartados = [];
+  final Map<int, Map<String, dynamic>> _datosExtra = {};
+
   bool _cargando = true;
+  bool _cancelando = false;
+
   String? _error;
   String _filtroSeleccionado = 'Todos';
   String _textoBusqueda = '';
@@ -29,9 +35,15 @@ class _ApartadosScreenState extends State<ApartadosScreen> {
     'Vencido',
   ];
 
+  bool get _esAdministrador {
+    final rol = ServicioAuth.usuarioActual?.rol.trim().toLowerCase();
+    return rol == 'administrador' || rol == 'admin';
+  }
+
   @override
   void initState() {
     super.initState();
+
     _cargarApartados();
 
     _searchController.addListener(() {
@@ -56,12 +68,28 @@ class _ApartadosScreenState extends State<ApartadosScreen> {
     try {
       final datos = await ApiService.obtenerApartados();
 
-      final apartados = datos.map((json) => Apartado.fromJson(json)).toList();
+      final apartados = <Apartado>[];
+      final extras = <int, Map<String, dynamic>>{};
+
+      for (final elemento in datos) {
+        final json = Map<String, dynamic>.from(elemento);
+
+        final apartado = Apartado.fromJson(json);
+
+        apartados.add(apartado);
+
+        extras[apartado.idApartado] = json;
+      }
 
       if (!mounted) return;
 
       setState(() {
         _apartados = apartados;
+
+        _datosExtra
+          ..clear()
+          ..addAll(extras);
+
         _cargando = false;
       });
     } catch (e) {
@@ -101,11 +129,79 @@ class _ApartadosScreenState extends State<ApartadosScreen> {
     }
   }
 
+  double _numero(dynamic valor) {
+    if (valor == null) return 0;
+
+    if (valor is num) {
+      return valor.toDouble();
+    }
+
+    return double.tryParse(valor.toString()) ?? 0;
+  }
+
+  double _totalAbonado(Apartado apartado) {
+    final datos = _datosExtra[apartado.idApartado];
+
+    return _numero(datos?['totalAbonado']);
+  }
+
+  double _restante(Apartado apartado) {
+    final datos = _datosExtra[apartado.idApartado];
+
+    final valor = datos?['saldoPendiente'] ?? datos?['restante'];
+
+    if (valor != null) {
+      return _numero(valor);
+    }
+
+    final resultado = apartado.total - _totalAbonado(apartado);
+
+    return resultado < 0 ? 0 : resultado;
+  }
+
+  String _usuarioCancelacion(Apartado apartado) {
+    final datos = _datosExtra[apartado.idApartado];
+
+    return datos?['usuarioCancelacion']?.toString() ?? '';
+  }
+
+  String _fechaCancelacion(Apartado apartado) {
+    final datos = _datosExtra[apartado.idApartado];
+
+    final valor = datos?['fechaCancelacion'];
+
+    if (valor == null || valor.toString().isEmpty) {
+      return '';
+    }
+
+    final fecha = DateTime.tryParse(valor.toString());
+
+    if (fecha == null) {
+      return valor.toString();
+    }
+
+    return _formatearFecha(fecha);
+  }
+
+  String _estadoMostrar(Apartado apartado) {
+    final estado = apartado.estado;
+
+    if (estado.toLowerCase() == 'activo' &&
+        DateTime.now().isAfter(apartado.fechaFin) &&
+        _restante(apartado) > 0) {
+      return 'Vencido';
+    }
+
+    return estado;
+  }
+
   List<Apartado> get _apartadosFiltrados {
     return _apartados.where((apartado) {
+      final estado = _estadoMostrar(apartado);
+
       final coincideEstado =
           _filtroSeleccionado == 'Todos' ||
-          apartado.estado.toLowerCase() == _filtroSeleccionado.toLowerCase();
+          estado.toLowerCase() == _filtroSeleccionado.toLowerCase();
 
       final coincideBusqueda =
           apartado.nombreCliente.toLowerCase().contains(_textoBusqueda) ||
@@ -139,6 +235,125 @@ class _ApartadosScreenState extends State<ApartadosScreen> {
       default:
         return const Color(0xFF60718A);
     }
+  }
+
+  Future<void> _confirmarCancelacion(Apartado apartado) async {
+    if (!_esAdministrador) return;
+
+    if (apartado.estado.trim().toLowerCase() != 'activo') {
+      _mostrarMensaje(
+        'Solamente se pueden cancelar apartados activos.',
+        esError: true,
+      );
+      return;
+    }
+
+    if (_totalAbonado(apartado) > 0) {
+      _mostrarMensaje(
+        'No se puede cancelar un apartado que ya tiene abonos.',
+        esError: true,
+      );
+      return;
+    }
+
+    final confirmar = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Cancelar apartado'),
+          content: Text(
+            '¿Estás seguro de cancelar el apartado '
+            '#${apartado.idApartado} de '
+            '${apartado.nombreCliente}?',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(context, false);
+              },
+              child: const Text('No, regresar'),
+            ),
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFFE05252),
+                foregroundColor: Colors.white,
+              ),
+              onPressed: () {
+                Navigator.pop(context, true);
+              },
+              child: const Text('Sí, cancelar'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirmar != true || !mounted) return;
+
+    await _cancelarApartado(apartado);
+  }
+
+  Future<void> _cancelarApartado(Apartado apartado) async {
+    final usuario = ServicioAuth.usuarioActual;
+
+    if (usuario == null) {
+      _mostrarMensaje(
+        'No se encontró el usuario que inició sesión.',
+        esError: true,
+      );
+      return;
+    }
+
+    final int? idUsuario = usuario.idUsuario;
+
+    if (idUsuario == null || idUsuario <= 0) {
+      _mostrarMensaje(
+        'El identificador del usuario no es válido.',
+        esError: true,
+      );
+      return;
+    }
+
+    setState(() {
+      _cancelando = true;
+    });
+
+    try {
+      await ApiService.cancelarApartado(
+        idApartado: apartado.idApartado,
+        idUsuario: idUsuario,
+      );
+
+      if (!mounted) return;
+
+      _mostrarMensaje('Apartado cancelado correctamente.');
+
+      await _cargarApartados();
+    } catch (e) {
+      if (mounted) {
+        _mostrarMensaje(
+          e.toString().replaceFirst('Exception: ', ''),
+          esError: true,
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _cancelando = false;
+        });
+      }
+    }
+  }
+
+  void _mostrarMensaje(String mensaje, {bool esError = false}) {
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(mensaje),
+        backgroundColor: esError
+            ? const Color(0xFFE05252)
+            : const Color(0xFF159B62),
+      ),
+    );
   }
 
   @override
@@ -178,7 +393,9 @@ class _ApartadosScreenState extends State<ApartadosScreen> {
                 suffixIcon: _textoBusqueda.isNotEmpty
                     ? IconButton(
                         icon: const Icon(Icons.close),
-                        onPressed: () => _searchController.clear(),
+                        onPressed: () {
+                          _searchController.clear();
+                        },
                       )
                     : null,
                 filled: true,
@@ -208,6 +425,7 @@ class _ApartadosScreenState extends State<ApartadosScreen> {
               separatorBuilder: (_, _) => const SizedBox(width: 8),
               itemBuilder: (context, index) {
                 final filtro = _filtros[index];
+
                 final seleccionado = _filtroSeleccionado == filtro;
 
                 return ChoiceChip(
@@ -299,7 +517,24 @@ class _ApartadosScreenState extends State<ApartadosScreen> {
                       itemCount: apartados.length,
                       itemBuilder: (context, index) {
                         final apartado = apartados[index];
-                        final colorEstado = _colorEstado(apartado.estado);
+
+                        final estado = _estadoMostrar(apartado);
+
+                        final colorEstado = _colorEstado(estado);
+
+                        final abonado = _totalAbonado(apartado);
+
+                        final restante = _restante(apartado);
+
+
+                        final puedeCancelar =
+                            _esAdministrador &&
+                            apartado.estado.trim().toLowerCase() == 'activo' &&
+                            abonado <= 0;
+
+                        final canceladoPor = _usuarioCancelacion(apartado);
+
+                        final fechaCancelacion = _fechaCancelacion(apartado);
 
                         return Card(
                           margin: const EdgeInsets.only(bottom: 10),
@@ -371,7 +606,7 @@ class _ApartadosScreenState extends State<ApartadosScreen> {
                                           ),
                                         ),
                                         child: Text(
-                                          apartado.estado,
+                                          estado,
                                           style: TextStyle(
                                             color: colorEstado,
                                             fontWeight: FontWeight.bold,
@@ -399,32 +634,70 @@ class _ApartadosScreenState extends State<ApartadosScreen> {
                                   const SizedBox(height: 7),
                                   _dato('Registrado por', apartado.usuario),
                                   const Divider(height: 22),
-                                  Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      const Text(
-                                        'Total del apartado',
-                                        style: TextStyle(
-                                          color: Color(0xFF60718A),
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                      Text(
-                                        _formatearMoneda(apartado.total),
-                                        style: const TextStyle(
-                                          color: Color(0xFF172B4D),
-                                          fontSize: 17,
-                                          fontWeight: FontWeight.bold,
-                                        ),
+                                  _filaDinero(
+                                    'Total del apartado',
+                                    apartado.total,
+                                    destacado: true,
+                                  ),
+                                  const SizedBox(height: 9),
+                                  _filaDinero(
+                                    'Total abonado',
+                                    abonado,
+                                    color: const Color(0xFF159B62),
+                                  ),
+                                  const SizedBox(height: 9),
+                                  _filaDinero(
+                                    'Restante',
+                                    restante,
+                                    color: restante > 0
+                                        ? const Color(0xFFE59A20)
+                                        : const Color(0xFF159B62),
+                                  ),
+                                  if (estado.toLowerCase() == 'cancelado') ...[
+                                    const Divider(height: 22),
+                                    if (canceladoPor.isNotEmpty)
+                                      _dato('Cancelado por', canceladoPor),
+                                    if (fechaCancelacion.isNotEmpty) ...[
+                                      const SizedBox(height: 7),
+                                      _dato(
+                                        'Fecha de cancelación',
+                                        fechaCancelacion,
                                       ),
                                     ],
-                                  ),
-                                  const SizedBox(height: 8),
-                                  const Row(
-                                    mainAxisAlignment: MainAxisAlignment.end,
+                                  ],
+                                  const SizedBox(height: 12),
+                                  Row(
                                     children: [
-                                      Text(
+                                      if (puedeCancelar)
+                                        Expanded(
+                                          child: OutlinedButton.icon(
+                                            onPressed: _cancelando
+                                                ? null
+                                                : () {
+                                                    _confirmarCancelacion(
+                                                      apartado,
+                                                    );
+                                                  },
+                                            icon: const Icon(
+                                              Icons.cancel_outlined,
+                                              size: 18,
+                                            ),
+                                            label: const Text(
+                                              'Cancelar apartado',
+                                            ),
+                                            style: OutlinedButton.styleFrom(
+                                              foregroundColor: const Color(
+                                                0xFFE05252,
+                                              ),
+                                              side: const BorderSide(
+                                                color: Color(0xFFE05252),
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                      if (puedeCancelar)
+                                        const SizedBox(width: 10),
+                                      const Text(
                                         'Ver detalle',
                                         style: TextStyle(
                                           color: Color(0xFF2875FF),
@@ -432,8 +705,8 @@ class _ApartadosScreenState extends State<ApartadosScreen> {
                                           fontWeight: FontWeight.w600,
                                         ),
                                       ),
-                                      SizedBox(width: 4),
-                                      Icon(
+                                      const SizedBox(width: 4),
+                                      const Icon(
                                         Icons.arrow_forward_ios,
                                         size: 12,
                                         color: Color(0xFF2875FF),
@@ -451,6 +724,37 @@ class _ApartadosScreenState extends State<ApartadosScreen> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _filaDinero(
+    String titulo,
+    double cantidad, {
+    Color? color,
+    bool destacado = false,
+  }) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Text(
+          titulo,
+          style: TextStyle(
+            color: destacado
+                ? const Color(0xFF60718A)
+                : const Color(0xFF8290A5),
+            fontWeight: destacado ? FontWeight.w600 : FontWeight.normal,
+            fontSize: 13,
+          ),
+        ),
+        Text(
+          _formatearMoneda(cantidad),
+          style: TextStyle(
+            color: color ?? const Color(0xFF172B4D),
+            fontSize: destacado ? 17 : 14,
+            fontWeight: FontWeight.bold,
+          ),
+        ),
+      ],
     );
   }
 

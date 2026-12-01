@@ -28,10 +28,13 @@ class _NuevoApartadoScreenState extends State<NuevoApartadoScreen> {
   }
 
   Future<void> _agregarProductos() async {
+    if (_guardando) return;
+
     await Navigator.push(
       context,
       MaterialPageRoute(
-        builder: (_) => const SeleccionarProductosApartadoScreen(),
+        builder: (_) =>
+            const SeleccionarProductosApartadoScreen(),
       ),
     );
 
@@ -41,30 +44,74 @@ class _NuevoApartadoScreenState extends State<NuevoApartadoScreen> {
   }
 
   void _eliminarProducto(int index) {
+    if (_guardando) return;
+
     setState(() {
       CarritoApartadoData.eliminar(index);
     });
   }
 
   Future<void> _guardarApartado() async {
-    if (_clienteController.text.trim().isEmpty) {
+    if (_guardando) return;
+
+    final nombreCliente = _clienteController.text.trim();
+
+    if (nombreCliente.isEmpty) {
       _mensaje('Escribe el nombre del cliente');
       return;
     }
 
-    if (CarritoApartadoData.carrito.isEmpty) {
+    if (_diasApartado < 1 || _diasApartado > 30) {
+      _mensaje(
+        'Los días del apartado deben estar entre 1 y 30',
+      );
+      return;
+    }
+
+    final carrito = CarritoApartadoData.carrito;
+
+    if (carrito.isEmpty) {
       _mensaje('Agrega al menos un producto');
       return;
     }
 
     final usuario = ServicioAuth.usuarioActual;
+    final idUsuario = usuario?.idUsuario;
 
-    if (usuario?.idUsuario == null) {
+    if (idUsuario == null || idUsuario <= 0) {
       _mensaje(
-        'No se encontró el idUsuario de la base de datos. '
-        'No se puede registrar el apartado.',
+        'No se encontró un idUsuario válido. '
+        'Cierra sesión e inicia nuevamente.',
       );
       return;
+    }
+
+    for (var i = 0; i < carrito.length; i++) {
+      final item = carrito[i];
+
+      if (item.talla.idVariante == null ||
+          item.talla.idVariante! <= 0) {
+        _mensaje(
+          'El producto ${i + 1} no tiene un idVariante válido. '
+          'Selecciona nuevamente su talla.',
+        );
+        return;
+      }
+
+      if (item.cantidad <= 0) {
+        _mensaje(
+          'La cantidad del producto ${i + 1} no es válida.',
+        );
+        return;
+      }
+
+      if (item.cantidad > item.talla.stock) {
+        _mensaje(
+          'La cantidad del producto ${i + 1} supera '
+          'las existencias disponibles.',
+        );
+        return;
+      }
     }
 
     setState(() {
@@ -72,13 +119,13 @@ class _NuevoApartadoScreenState extends State<NuevoApartadoScreen> {
     });
 
     try {
-      final productos = CarritoApartadoData.carrito
-          .map((producto) => producto.toJson())
-          .toList();
+      final productos = carrito.map((item) {
+        return item.toJson();
+      }).toList();
 
       final respuesta = await ApiService.crearApartado(
-        idUsuario: usuario!.idUsuario!,
-        nombreCliente: _clienteController.text.trim(),
+        idUsuario: idUsuario,
+        nombreCliente: nombreCliente,
         diasApartado: _diasApartado,
         productos: productos,
       );
@@ -94,13 +141,17 @@ class _NuevoApartadoScreenState extends State<NuevoApartadoScreen> {
                 'Apartado registrado correctamente',
           ),
           backgroundColor: Colors.green,
+          duration: const Duration(seconds: 3),
         ),
       );
 
       Navigator.pop(context, true);
     } catch (e) {
       if (!mounted) return;
-      _mensaje('No se pudo registrar el apartado: $e');
+
+      _mensaje(
+        'No se pudo registrar el apartado:\n$e',
+      );
     } finally {
       if (mounted) {
         setState(() {
@@ -111,8 +162,13 @@ class _NuevoApartadoScreenState extends State<NuevoApartadoScreen> {
   }
 
   void _mensaje(String mensaje) {
+    if (!mounted) return;
+
     ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(mensaje)),
+      SnackBar(
+        content: Text(mensaje),
+        duration: const Duration(seconds: 4),
+      ),
     );
   }
 
@@ -139,6 +195,7 @@ class _NuevoApartadoScreenState extends State<NuevoApartadoScreen> {
           children: [
             TextField(
               controller: _clienteController,
+              enabled: !_guardando,
               textCapitalization: TextCapitalization.words,
               decoration: InputDecoration(
                 labelText: 'Nombre del cliente',
@@ -168,14 +225,23 @@ class _NuevoApartadoScreenState extends State<NuevoApartadoScreen> {
                   const Expanded(
                     child: Text(
                       'Duración del apartado',
-                      style: TextStyle(fontWeight: FontWeight.w600),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                   IconButton(
-                    onPressed: _diasApartado > 1
-                        ? () => setState(() => _diasApartado--)
-                        : null,
-                    icon: const Icon(Icons.remove_circle_outline),
+                    onPressed:
+                        !_guardando && _diasApartado > 1
+                            ? () {
+                                setState(() {
+                                  _diasApartado--;
+                                });
+                              }
+                            : null,
+                    icon: const Icon(
+                      Icons.remove_circle_outline,
+                    ),
                   ),
                   Text(
                     '$_diasApartado días',
@@ -184,10 +250,17 @@ class _NuevoApartadoScreenState extends State<NuevoApartadoScreen> {
                     ),
                   ),
                   IconButton(
-                    onPressed: _diasApartado < 30
-                        ? () => setState(() => _diasApartado++)
-                        : null,
-                    icon: const Icon(Icons.add_circle_outline),
+                    onPressed:
+                        !_guardando && _diasApartado < 30
+                            ? () {
+                                setState(() {
+                                  _diasApartado++;
+                                });
+                              }
+                            : null,
+                    icon: const Icon(
+                      Icons.add_circle_outline,
+                    ),
                   ),
                 ],
               ),
@@ -196,7 +269,8 @@ class _NuevoApartadoScreenState extends State<NuevoApartadoScreen> {
             const SizedBox(height: 20),
 
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              mainAxisAlignment:
+                  MainAxisAlignment.spaceBetween,
               children: [
                 const Text(
                   'Productos del apartado',
@@ -206,7 +280,8 @@ class _NuevoApartadoScreenState extends State<NuevoApartadoScreen> {
                   ),
                 ),
                 TextButton.icon(
-                  onPressed: _guardando ? null : _agregarProductos,
+                  onPressed:
+                      _guardando ? null : _agregarProductos,
                   icon: const Icon(Icons.add),
                   label: const Text('Agregar'),
                 ),
@@ -235,9 +310,13 @@ class _NuevoApartadoScreenState extends State<NuevoApartadoScreen> {
                           ),
                           const SizedBox(height: 8),
                           ElevatedButton.icon(
-                            onPressed: _agregarProductos,
+                            onPressed: _guardando
+                                ? null
+                                : _agregarProductos,
                             icon: const Icon(Icons.add),
-                            label: const Text('Agregar productos'),
+                            label: const Text(
+                              'Agregar productos',
+                            ),
                           ),
                         ],
                       ),
@@ -248,11 +327,14 @@ class _NuevoApartadoScreenState extends State<NuevoApartadoScreen> {
                         final item = carrito[index];
 
                         return Container(
-                          margin: const EdgeInsets.only(bottom: 12),
+                          margin: const EdgeInsets.only(
+                            bottom: 12,
+                          ),
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
                             color: Colors.white,
-                            borderRadius: BorderRadius.circular(14),
+                            borderRadius:
+                                BorderRadius.circular(14),
                             border: Border.all(
                               color: Colors.grey.shade200,
                             ),
@@ -260,7 +342,8 @@ class _NuevoApartadoScreenState extends State<NuevoApartadoScreen> {
                           child: Row(
                             children: [
                               ClipRRect(
-                                borderRadius: BorderRadius.circular(10),
+                                borderRadius:
+                                    BorderRadius.circular(10),
                                 child: Container(
                                   width: 65,
                                   height: 65,
@@ -269,38 +352,53 @@ class _NuevoApartadoScreenState extends State<NuevoApartadoScreen> {
                                     'assets/images/${item.color.imagen}',
                                     fit: BoxFit.contain,
                                     errorBuilder: (_, _, _) =>
-                                        const Icon(Icons.image_not_supported),
+                                        const Icon(
+                                      Icons.image_not_supported,
+                                    ),
                                   ),
                                 ),
                               ),
+
                               const SizedBox(width: 12),
+
                               Expanded(
                                 child: Column(
                                   crossAxisAlignment:
                                       CrossAxisAlignment.start,
                                   children: [
                                     Text(
-                                      '${item.producto.marca} ${item.producto.modelo}',
+                                      '${item.producto.marca} '
+                                      '${item.producto.modelo}',
                                       style: const TextStyle(
-                                        fontWeight: FontWeight.bold,
+                                        fontWeight:
+                                            FontWeight.bold,
                                       ),
                                     ),
-                                    Text('Color: ${item.color.color}'),
-                                    Text('Talla: ${item.talla.talla}'),
-                                    Text('Cantidad: ${item.cantidad}'),
+                                    Text(
+                                      'Color: ${item.color.color}',
+                                    ),
+                                    Text(
+                                      'Talla: ${item.talla.talla}',
+                                    ),
+                                    Text(
+                                      'Cantidad: ${item.cantidad}',
+                                    ),
                                     Text(
                                       '\$${item.importe.toStringAsFixed(2)}',
                                       style: const TextStyle(
-                                        fontWeight: FontWeight.bold,
+                                        fontWeight:
+                                            FontWeight.bold,
                                       ),
                                     ),
                                   ],
                                 ),
                               ),
+
                               IconButton(
                                 onPressed: _guardando
                                     ? null
-                                    : () => _eliminarProducto(index),
+                                    : () =>
+                                        _eliminarProducto(index),
                                 icon: const Icon(
                                   Icons.delete_outline,
                                   color: Colors.red,
@@ -316,7 +414,9 @@ class _NuevoApartadoScreenState extends State<NuevoApartadoScreen> {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                border: Border.all(color: Colors.grey.shade200),
+                border: Border.all(
+                  color: Colors.grey.shade200,
+                ),
                 borderRadius: BorderRadius.circular(14),
               ),
               child: Column(
@@ -340,14 +440,17 @@ class _NuevoApartadoScreenState extends State<NuevoApartadoScreen> {
               width: double.infinity,
               height: 52,
               child: ElevatedButton(
-                onPressed: _guardando ? null : _guardarApartado,
+                onPressed:
+                    _guardando ? null : _guardarApartado,
                 style: ElevatedButton.styleFrom(
                   backgroundColor: StyleColors.resaltado,
                   foregroundColor: Colors.white,
-                  disabledBackgroundColor: Colors.grey.shade400,
+                  disabledBackgroundColor:
+                      Colors.grey.shade400,
                   elevation: 0,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius:
+                        BorderRadius.circular(14),
                   ),
                 ),
                 child: _guardando
@@ -376,15 +479,20 @@ class _NuevoApartadoScreenState extends State<NuevoApartadoScreen> {
 
   Widget _fila(String titulo, String valor) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      mainAxisAlignment:
+          MainAxisAlignment.spaceBetween,
       children: [
         Text(
           titulo,
-          style: TextStyle(color: Colors.grey.shade600),
+          style: TextStyle(
+            color: Colors.grey.shade600,
+          ),
         ),
         Text(
           valor,
-          style: const TextStyle(fontWeight: FontWeight.bold),
+          style: const TextStyle(
+            fontWeight: FontWeight.bold,
+          ),
         ),
       ],
     );

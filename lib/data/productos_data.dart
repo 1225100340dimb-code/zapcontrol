@@ -1,11 +1,41 @@
-
 import 'package:zapcontrol/models/producto.dart';
 import 'package:zapcontrol/models/producto_color.dart';
 import 'package:zapcontrol/models/producto_talla.dart';
 
 List<Producto> productos = [
+  // PRODUCTO REAL DE SQL SERVER
   Producto(
     idProducto: 1,
+    marca: 'Marca de prueba',
+    modelo: 'Tenis deportivo negro',
+    sku: 'ZAP001',
+    precio: 450,
+    categoria: 'Deportivo',
+    colores: [
+      ProductoColor(
+        color: 'Negro',
+        imagen: 'zap001_negro.jpg',
+        tallas: [
+          ProductoTalla(
+            talla: '26',
+            stock: 2,
+            codigoBarras: '7500000000001',
+            idVariante: 1,
+          ),
+          ProductoTalla(
+            talla: '27',
+            stock: 1,
+            codigoBarras: '7500000000002',
+            idVariante: 2,
+          ),
+        ],
+      ),
+    ],
+  ),
+
+  // PRODUCTOS LOCALES DE PRUEBA
+  Producto(
+    idProducto: 2,
     marca: 'Nike',
     modelo: 'Dunk',
     sku: 'NIK-001',
@@ -49,7 +79,7 @@ List<Producto> productos = [
   ),
 
   Producto(
-    idProducto: 2,
+    idProducto: 3,
     marca: 'Pirma',
     modelo: 'RS-X',
     sku: 'PIR-002',
@@ -68,7 +98,7 @@ List<Producto> productos = [
   ),
 
   Producto(
-    idProducto: 3,
+    idProducto: 4,
     marca: 'Adidas',
     modelo: 'SuperStar',
     sku: 'ADD-003',

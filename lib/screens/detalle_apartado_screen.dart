@@ -1,3 +1,4 @@
+
 import 'package:flutter/material.dart';
 import 'package:zapcontrol/services/api_service.dart';
 import 'package:zapcontrol/services/servicio_auth.dart';
@@ -8,7 +9,8 @@ class DetalleApartadoScreen extends StatefulWidget {
   const DetalleApartadoScreen({super.key, required this.idApartado});
 
   @override
-  State<DetalleApartadoScreen> createState() => _DetalleApartadoScreenState();
+  State<DetalleApartadoScreen> createState() =>
+      _DetalleApartadoScreenState();
 }
 
 class _DetalleApartadoScreenState extends State<DetalleApartadoScreen> {
@@ -44,7 +46,6 @@ class _DetalleApartadoScreenState extends State<DetalleApartadoScreen> {
 
       setState(() {
         _apartado = Map<String, dynamic>.from(resultados[0] as Map);
-
         _abonos = resultados[1] as List<dynamic>;
         _cargando = false;
       });
@@ -76,6 +77,67 @@ class _DetalleApartadoScreenState extends State<DetalleApartadoScreen> {
     return valor.toString();
   }
 
+  dynamic _obtenerCampo(Map abono, List<String> nombres) {
+    for (final nombre in nombres) {
+      final valor = abono[nombre];
+
+      if (valor != null && valor.toString().isNotEmpty) {
+        return valor;
+      }
+    }
+
+    return null;
+  }
+
+  String _metodoPago(Map abono) {
+    final metodo = _obtenerCampo(abono, [
+      'metodoPago',
+      'nombreMetodoPago',
+      'metodo',
+      'tipoPago',
+      'formaPago',
+      'nombreMetodo',
+    ]);
+
+    if (metodo != null) {
+      return metodo.toString();
+    }
+
+    final idMetodo = _obtenerCampo(abono, [
+      'idMetodoPago',
+      'idMetodo',
+    ]);
+
+    switch (idMetodo?.toString()) {
+      case '1':
+        return 'Efectivo';
+      case '2':
+        return 'Tarjeta';
+      case '3':
+        return 'Transferencia';
+      default:
+        return 'No disponible';
+    }
+  }
+
+  IconData _iconoMetodo(String metodo) {
+    final texto = metodo.toLowerCase();
+
+    if (texto.contains('tarjeta')) {
+      return Icons.credit_card;
+    }
+
+    if (texto.contains('efectivo')) {
+      return Icons.money;
+    }
+
+    if (texto.contains('transferencia')) {
+      return Icons.account_balance;
+    }
+
+    return Icons.payments_outlined;
+  }
+
   String _fecha(dynamic valor) {
     if (valor == null) return 'No disponible';
 
@@ -94,11 +156,12 @@ class _DetalleApartadoScreenState extends State<DetalleApartadoScreen> {
     return _abonos.fold<double>(0, (total, elemento) {
       if (elemento is! Map) return total;
 
-      final cantidad =
-          elemento['cantidadAbonada'] ??
-          elemento['cantidad'] ??
-          elemento['monto'] ??
-          elemento['abono'];
+      final cantidad = _obtenerCampo(elemento, [
+        'cantidadAbonada',
+        'cantidad',
+        'monto',
+        'abono',
+      ]);
 
       return total + _numero(cantidad);
     });
@@ -132,7 +195,7 @@ class _DetalleApartadoScreenState extends State<DetalleApartadoScreen> {
       return;
     }
 
-    final controladorCantidad = TextEditingController();
+    String cantidadTexto = '';
 
     int metodoSeleccionado = 1;
     String? errorCantidad;
@@ -151,11 +214,12 @@ class _DetalleApartadoScreenState extends State<DetalleApartadoScreen> {
                   children: [
                     Text(
                       'Saldo pendiente: ${_dinero(_saldoPendiente)}',
-                      style: const TextStyle(fontWeight: FontWeight.bold),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                      ),
                     ),
                     const SizedBox(height: 18),
                     TextField(
-                      controller: controladorCantidad,
                       keyboardType: const TextInputType.numberWithOptions(
                         decimal: true,
                       ),
@@ -165,7 +229,9 @@ class _DetalleApartadoScreenState extends State<DetalleApartadoScreen> {
                         border: const OutlineInputBorder(),
                         errorText: errorCantidad,
                       ),
-                      onChanged: (_) {
+                      onChanged: (valor) {
+                        cantidadTexto = valor;
+
                         if (errorCantidad != null) {
                           actualizarDialogo(() {
                             errorCantidad = null;
@@ -176,7 +242,9 @@ class _DetalleApartadoScreenState extends State<DetalleApartadoScreen> {
                     const SizedBox(height: 16),
                     const Text(
                       'Método de pago',
-                      style: TextStyle(fontWeight: FontWeight.w600),
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                     const SizedBox(height: 8),
                     DropdownButtonFormField<int>(
@@ -185,8 +253,14 @@ class _DetalleApartadoScreenState extends State<DetalleApartadoScreen> {
                         border: OutlineInputBorder(),
                       ),
                       items: const [
-                        DropdownMenuItem(value: 1, child: Text('Efectivo')),
-                        DropdownMenuItem(value: 2, child: Text('Tarjeta')),
+                        DropdownMenuItem(
+                          value: 1,
+                          child: Text('Efectivo'),
+                        ),
+                        DropdownMenuItem(
+                          value: 2,
+                          child: Text('Tarjeta'),
+                        ),
                         DropdownMenuItem(
                           value: 3,
                           child: Text('Transferencia'),
@@ -213,12 +287,13 @@ class _DetalleApartadoScreenState extends State<DetalleApartadoScreen> {
                 ElevatedButton(
                   onPressed: () {
                     final cantidad = double.tryParse(
-                      controladorCantidad.text.trim(),
+                      cantidadTexto.trim(),
                     );
 
                     if (cantidad == null || cantidad <= 0) {
                       actualizarDialogo(() {
-                        errorCantidad = 'Ingresa una cantidad válida.';
+                        errorCantidad =
+                            'Ingresa una cantidad válida.';
                       });
                       return;
                     }
@@ -244,8 +319,6 @@ class _DetalleApartadoScreenState extends State<DetalleApartadoScreen> {
         );
       },
     );
-
-    controladorCantidad.dispose();
 
     if (resultado == null || !mounted) return;
 
@@ -309,10 +382,12 @@ class _DetalleApartadoScreenState extends State<DetalleApartadoScreen> {
       body: _cargando
           ? const Center(child: CircularProgressIndicator())
           : _error != null
-          ? _mostrarError()
-          : _apartado == null
-          ? const Center(child: Text('No se encontró el apartado'))
-          : _mostrarDetalle(),
+              ? _mostrarError()
+              : _apartado == null
+                  ? const Center(
+                      child: Text('No se encontró el apartado'),
+                    )
+                  : _mostrarDetalle(),
     );
   }
 
@@ -323,7 +398,11 @@ class _DetalleApartadoScreenState extends State<DetalleApartadoScreen> {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const Icon(Icons.error_outline, size: 55, color: Colors.red),
+            const Icon(
+              Icons.error_outline,
+              size: 55,
+              color: Colors.red,
+            ),
             const SizedBox(height: 12),
             Text(_error!, textAlign: TextAlign.center),
             const SizedBox(height: 16),
@@ -358,7 +437,10 @@ class _DetalleApartadoScreenState extends State<DetalleApartadoScreen> {
                 _dato('Registrado por', _texto(_apartado!['usuario'])),
                 _dato('Fecha de inicio', _fecha(_apartado!['fechaInicio'])),
                 _dato('Fecha de vencimiento', _fecha(_apartado!['fechaFin'])),
-                _dato('Duración', '${_texto(_apartado!['diasApartado'])} días'),
+                _dato(
+                  'Duración',
+                  '${_texto(_apartado!['diasApartado'])} días',
+                ),
                 _dato('Estado', _texto(_apartado!['estado'])),
               ],
             ),
@@ -377,8 +459,14 @@ class _DetalleApartadoScreenState extends State<DetalleApartadoScreen> {
 
                       final cantidad = producto['cantidad'] ?? 0;
 
-                      final modelo = [producto['marca'], producto['modelo']]
-                          .where((e) => e != null && e.toString().isNotEmpty)
+                      final modelo = [
+                        producto['marca'],
+                        producto['modelo'],
+                      ]
+                          .where(
+                            (e) =>
+                                e != null && e.toString().isNotEmpty,
+                          )
                           .join(' ');
 
                       return Padding(
@@ -404,7 +492,10 @@ class _DetalleApartadoScreenState extends State<DetalleApartadoScreen> {
                               'Precio unitario',
                               _dinero(producto['precioUnitario']),
                             ),
-                            _dato('Importe', _dinero(producto['importe'])),
+                            _dato(
+                              'Importe',
+                              _dinero(producto['importe']),
+                            ),
                           ],
                         ),
                       );
@@ -436,7 +527,9 @@ class _DetalleApartadoScreenState extends State<DetalleApartadoScreen> {
                         ? const SizedBox(
                             width: 18,
                             height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                            ),
                           )
                         : const Icon(Icons.add_card),
                     label: Text(
@@ -471,24 +564,121 @@ class _DetalleApartadoScreenState extends State<DetalleApartadoScreen> {
                         return const SizedBox.shrink();
                       }
 
-                      final cantidad =
-                          abono['cantidadAbonada'] ??
-                          abono['cantidad'] ??
-                          abono['monto'] ??
-                          abono['abono'];
+                      final cantidad = _obtenerCampo(abono, [
+                        'cantidadAbonada',
+                        'cantidad',
+                        'monto',
+                        'abono',
+                      ]);
 
-                      return ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        leading: const CircleAvatar(
-                          child: Icon(Icons.payments),
-                        ),
-                        title: Text(_dinero(cantidad)),
-                        subtitle: Text(
-                          'Fecha: ${_fecha(abono['fechaAbono'] ?? abono['fecha'])}',
+                      final metodo = _metodoPago(abono);
+
+                      final usuario = _obtenerCampo(abono, [
+                        'usuario',
+                        'nombreUsuario',
+                        'nombreCompleto',
+                        'registradoPor',
+                        'usuarioRegistro',
+                      ]);
+
+                      final fecha = _obtenerCampo(abono, [
+                        'fechaAbono',
+                        'fecha',
+                        'fechaRegistro',
+                      ]);
+
+                      final idAbono = _obtenerCampo(abono, [
+                        'idAbono',
+                        'id',
+                      ]);
+
+                      return Card(
+                        elevation: 1,
+                        margin: const EdgeInsets.only(bottom: 10),
+                        child: Padding(
+                          padding: const EdgeInsets.all(12),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      idAbono != null
+                                          ? 'Abono #$idAbono'
+                                          : 'Abono',
+                                      style: const TextStyle(
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 15,
+                                      ),
+                                    ),
+                                  ),
+                                  Text(
+                                    _dinero(cantidad),
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.bold,
+                                      fontSize: 17,
+                                      color: Colors.green,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              const Divider(height: 20),
+                              _filaAbono(
+                                icono: _iconoMetodo(metodo),
+                                etiqueta: 'Método de pago',
+                                valor: metodo,
+                              ),
+                              _filaAbono(
+                                icono: Icons.person_outline,
+                                etiqueta: 'Registrado por',
+                                valor: _texto(usuario),
+                              ),
+                              _filaAbono(
+                                icono: Icons.calendar_today_outlined,
+                                etiqueta: 'Fecha',
+                                valor: _fecha(fecha),
+                              ),
+                            ],
+                          ),
                         ),
                       );
                     }).toList(),
                   ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _filaAbono({
+    required IconData icono,
+    required String etiqueta,
+    required String valor,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 5),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icono, size: 19, color: Colors.grey),
+          const SizedBox(width: 9),
+          SizedBox(
+            width: 115,
+            child: Text(
+              etiqueta,
+              style: const TextStyle(
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ),
+          Expanded(
+            child: Text(
+              valor,
+              textAlign: TextAlign.end,
+            ),
           ),
         ],
       ),
@@ -528,7 +718,11 @@ class _DetalleApartadoScreenState extends State<DetalleApartadoScreen> {
     );
   }
 
-  Widget _dato(String etiqueta, String valor, {bool destacado = false}) {
+  Widget _dato(
+    String etiqueta,
+    String valor, {
+    bool destacado = false,
+  }) {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 5),
       child: Row(
@@ -538,7 +732,9 @@ class _DetalleApartadoScreenState extends State<DetalleApartadoScreen> {
             child: Text(
               etiqueta,
               style: TextStyle(
-                fontWeight: destacado ? FontWeight.bold : FontWeight.normal,
+                fontWeight: destacado
+                    ? FontWeight.bold
+                    : FontWeight.normal,
               ),
             ),
           ),
@@ -548,7 +744,9 @@ class _DetalleApartadoScreenState extends State<DetalleApartadoScreen> {
               valor,
               textAlign: TextAlign.end,
               style: TextStyle(
-                fontWeight: destacado ? FontWeight.bold : FontWeight.normal,
+                fontWeight: destacado
+                    ? FontWeight.bold
+                    : FontWeight.normal,
                 fontSize: destacado ? 16 : 14,
               ),
             ),

@@ -1,7 +1,8 @@
 
 import 'package:flutter/material.dart';
-import 'package:zapcontrol/data/nueva_categoria_data.dart';
+import 'package:zapcontrol/models/categoria.dart';
 import 'package:zapcontrol/screens/pantalla_nueva_categoria.dart';
+import 'package:zapcontrol/services/api.dart';
 import 'package:zapcontrol/widgets/tarjeta_categoria.dart';
 
 
@@ -14,15 +15,53 @@ class PantallaCategorias extends StatefulWidget {
 }
 
 class _PantallaCategoriasState extends State<PantallaCategorias> {
+  List<Categoria> categorias = [];
+  bool cargando = true;
   int seleccionado = 4;
 
-  void mostrarNuevaCategoria() {
-    Navigator.push(
+  Future<void> mostrarNuevaCategoria() async {
+    await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (context) => const NuevaCategoria(),
       ),
     );
+
+    if (!mounted) return;
+
+    await cargarCategorias();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    cargarCategorias();
+  }
+
+  Future<void> cargarCategorias() async {
+    try {
+      final resultado = await Api.obtenerCategorias();
+
+      if (!mounted) return;
+
+      setState(() {
+        categorias = resultado;
+        cargando = false;
+      });
+
+    } catch (e) {
+      if (!mounted) return;
+
+      setState(() {
+        cargando = false;
+      });
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Error al cargar las categorías: $e'),
+        ),
+      );
+    }
   }
 
   @override
@@ -81,7 +120,14 @@ class _PantallaCategoriasState extends State<PantallaCategorias> {
                     color: const Color(0xFFE5EAF1),
                   ),
                 ),
-                child: ListView.separated(
+                child: cargando ? const Center(
+                  child: CircularProgressIndicator(),
+                ) 
+                : categorias.isEmpty ?
+                  const Center(
+                    child: Text("No hay categorías registradas."),
+                ) :
+                ListView.separated(
                   itemCount: categorias.length,
                   separatorBuilder: (context, index) {
                     return const Divider(
@@ -94,8 +140,7 @@ class _PantallaCategoriasState extends State<PantallaCategorias> {
                       categoria: categorias[index],
                       cambiarEstado: () {
                         setState(() {
-                          categorias[index].activa =
-                              !categorias[index].activa;
+                          // Aquí conectaremos la activación y desactivación con Flask.
                         });
                       },
                     );

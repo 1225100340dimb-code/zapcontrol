@@ -26,22 +26,18 @@ class _PantallaLoginState extends State<PantallaLogin> {
   }
 
   Future<void> _iniciarSesion() async {
-    // Valida que los campos no esten vacios
     if (!_formKey.currentState!.validate()) return;
 
     setState(() => _cargando = true);
 
-    //Simula el tiempo de espera de un servidor
 
     await Future.delayed(const Duration(milliseconds: 800));
 
-    //Busca el usuario en la data local, la que se creo en el apartado de data llamada usuarios.dart
     final usuario = _auth.iniciarSesion(_usuarioCtrl.text, _passCtrl.text);
 
     if (!mounted) return;
     setState(() => _cargando = false);
 
-    //Condicion dependiendo el resultado
 
     if (usuario == null) {
       ScaffoldMessenger.of(context).showSnackBar(

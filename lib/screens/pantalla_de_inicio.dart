@@ -9,7 +9,6 @@ class PantallaInicio extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Permite hacer scroll si el contenido no cabe en la pantalla
     return Scaffold(
       appBar: AppBar(
         title: Row(
@@ -42,12 +41,11 @@ class PantallaInicio extends StatelessWidget {
       ),
 
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16), // Margen alrededor de todo
+        padding: const EdgeInsets.all(16), 
         child: Column(
           crossAxisAlignment:
-              CrossAxisAlignment.start, // Todo alineado a la izquierda
+              CrossAxisAlignment.start, 
           children: [
-            // ----- Saludo -----
             Text(
               'Hola, ${ServicioAuth.usuarioActual?.usuario}',
               style: const TextStyle(fontSize: 13, color: Color(0xFF6B7A90)),
@@ -59,41 +57,37 @@ class PantallaInicio extends StatelessWidget {
             ),
             const SizedBox(height: 12),
       
-            // ----- Los 4 recuadros en cuadrícula de 2 columnas -----
             GridView.count(
-              crossAxisCount: 2, // 2 columnas
-              crossAxisSpacing: 10, // Espacio horizontal entre recuadros
-              mainAxisSpacing: 10, // Espacio vertical entre recuadros
+              crossAxisCount: 2, 
+              crossAxisSpacing: 10, 
+              mainAxisSpacing: 10, 
               childAspectRatio:
-                  1.5, // Ancho = 1.5 veces el alto (más bajo = más altos)
-              shrinkWrap: true, // Ocupa solo el alto que necesita
-              physics: const NeverScrollableScrollPhysics(), // Sin scroll propio
+                  1.5, 
+              shrinkWrap: true, 
+              physics: const NeverScrollableScrollPhysics(), 
               children: const [
                 TarjetaEstadistica(valor: '152', etiqueta: 'Productos'),
                 TarjetaEstadistica(valor: '0', etiqueta: 'Ventas de la sesión'),
                 TarjetaEstadistica(
                   valor: '3',
                   etiqueta: 'Alertas de stock',
-                  colorValor: Color(0xFFE3971C), // Ámbar
+                  colorValor: Color(0xFFE3971C), 
                 ),
                 TarjetaEstadistica(
-                  valor: '\$0', // La \ es para que Dart muestre el signo $ normal
+                  valor: '\$0', 
                   etiqueta: 'Total vendido',
-                  colorValor: Color(0xFF1E9E63), // Verde
+                  colorValor: Color(0xFF1E9E63), 
                 ),
               ],
             ),
             const SizedBox(height: 12),
       
-            // ----- Gráfica de barras -----
             const GraficaSemanal(
               titulo: 'Ventas de la semana (todo el equipo)',
-              // Una altura por día, de 0 a 1
               valores: [0.35, 0.55, 0.40, 0.70, 0.50, 0.30, 0.20],
             ),
             const SizedBox(height: 16),
       
-            // ----- Ventas por empleado -----
             const Text(
               'Ventas por empleado',
               style: TextStyle(
@@ -124,7 +118,6 @@ class PantallaInicio extends StatelessWidget {
 }
 
 void _mostrarModalPerfil(BuildContext context) {
-  // Obtenemos los datos del usuario actual
   final usuario = ServicioAuth.usuarioActual;
 
   showModalBottomSheet(
@@ -137,9 +130,9 @@ void _mostrarModalPerfil(BuildContext context) {
       return Container(
         padding: const EdgeInsets.all(20),
         child: Column(
-          mainAxisSize: MainAxisSize.min, // Se ajusta al tamaño del contenido
+          mainAxisSize: MainAxisSize.min, 
           children: [
-            // Pequeña barra indicadora superior
+
             Container(
               width: 40,
               height: 4,

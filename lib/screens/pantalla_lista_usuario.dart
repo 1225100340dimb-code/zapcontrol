@@ -50,9 +50,9 @@ class _PantallaListaUsuarioState extends State<PantallaListaUsuario> {
       final activo = _estadoUsuario.putIfAbsent(usuario.correo, () => true);
 
       if (_filtroSeleccionado == 1) {
-        coincideFiltro = activo; // Activos
+        coincideFiltro = activo; 
       } else if (_filtroSeleccionado == 2) {
-        coincideFiltro = !activo; // Inactivos
+        coincideFiltro = !activo; 
       }
       return coincideBusqueda && coincideFiltro;
     }).toList();
@@ -97,7 +97,6 @@ class _PantallaListaUsuarioState extends State<PantallaListaUsuario> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            // Barra de búsqueda estilizada
             TextField(
               controller: _searchController,
               decoration: InputDecoration(

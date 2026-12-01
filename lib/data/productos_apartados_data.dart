@@ -1,4 +1,3 @@
-
 import 'package:zapcontrol/models/producto.dart';
 import 'package:zapcontrol/models/producto_color.dart';
 import 'package:zapcontrol/models/producto_talla.dart';
@@ -16,18 +15,8 @@ final List<Producto> productosApartados = [
         color: 'Negro',
         imagen: '',
         tallas: [
-          ProductoTalla(
-            talla: '26',
-            stock: 2,
-            codigoBarras: '',
-            idVariante: 1,
-          ),
-          ProductoTalla(
-            talla: '27',
-            stock: 1,
-            codigoBarras: '',
-            idVariante: 2,
-          ),
+          ProductoTalla(talla: '26', stock: 2, codigoBarras: '', idVariante: 1),
+          ProductoTalla(talla: '27', stock: 1, codigoBarras: '', idVariante: 2),
         ],
       ),
     ],

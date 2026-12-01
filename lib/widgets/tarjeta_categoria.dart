@@ -1,6 +1,5 @@
-
 import 'package:flutter/material.dart';
-import 'package:zapcontrol/models/categorias.dart';
+import 'package:zapcontrol/models/categoria.dart';
 
 class TarjetaCategoria extends StatelessWidget {
   final Categoria categoria;
@@ -14,20 +13,23 @@ class TarjetaCategoria extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+
+    final Color colorCategoria = Color(int.parse(categoria.color.replaceFirst('#', '0xFF')));
+
     return Row(
       children: [
         Container(
           width: 45,
           height: 45,
           decoration: BoxDecoration(
-            color: categoria.color.withOpacity(0.12),
+            color: colorCategoria.withOpacity(0.12),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Center(
             child: Text(
-              categoria.iniciales,
+              categoria.clave,
               style: TextStyle(
-                color: categoria.color,
+                color: colorCategoria,
                 fontWeight: FontWeight.bold,
                 fontSize: 14,
               ),
@@ -40,7 +42,7 @@ class TarjetaCategoria extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                categoria.nombre,
+                categoria.categoria,
                 style: const TextStyle(
                   color: Color(0xFF243247),
                   fontWeight: FontWeight.bold,
@@ -58,7 +60,7 @@ class TarjetaCategoria extends StatelessWidget {
             ],
           ),
         ),
-        Switch(
+        /*Switch(
           value: categoria.activa,
           activeThumbColor: Colors.white,
           activeTrackColor: const Color(0xFF3478E5),
@@ -67,7 +69,7 @@ class TarjetaCategoria extends StatelessWidget {
           onChanged: (valor) {
             cambiarEstado();
           },
-        ),
+        ),*/
       ],
     );
   }

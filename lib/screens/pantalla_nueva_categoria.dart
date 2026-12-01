@@ -1,7 +1,7 @@
 
 import 'package:flutter/material.dart';
-import 'package:zapcontrol/data/nueva_categoria_data.dart';
-import 'package:zapcontrol/models/categorias.dart';
+import 'package:zapcontrol/models/categoria.dart';
+import 'package:zapcontrol/services/api.dart';
 import 'package:zapcontrol/widgets/campo_categoria.dart';
 
 class NuevaCategoria extends StatefulWidget {
@@ -37,35 +37,50 @@ class _NuevaCategoriaState extends State<NuevaCategoria> {
     super.dispose();
   }
 
-  void guardarCategoria() {
+  Future<void> guardarCategoria() async {
     final String nombre = txtNombre.text.trim();
     final String clave = txtClave.text.trim().toUpperCase();
     final String descripcion = txtDescripcion.text.trim();
 
-    if (nombre.isEmpty || clave.isEmpty) {
+    if (nombre.isEmpty || clave.isEmpty || descripcion.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Escribe el nombre y la clave corta.'),
+          content: Text('Debes de llenar todos los campos.'),
         ),
       );
       return;
     }
 
-    final Categoria nueva = Categoria(
-      nombre: nombre,
-      iniciales: clave,
-      descripcion: descripcion.isEmpty
-          ? 'Sin descripción'
-          : descripcion,
-      color: colores[colorSeleccionado],
-      activa: true,
+    final String colorHex = '#${colores[colorSeleccionado].toARGB32().toRadixString(16).substring(2).toUpperCase()}';
+
+    final Categoria nueva = Categoria.nueva(
+      clave: clave,
+      categoria: nombre,
+      descripcion: descripcion,
+      color: colorHex
     );
 
-    setState(() {
-      categorias.add(nueva);
-    });
+    try {
+      await Api.registrarCategoria(nueva);
 
-    Navigator.pop(context);
+      if(!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Categoría registrada correctamente.'),
+        ),
+      );
+
+      Navigator.pop(context);
+    } catch (e) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('No fue posible registrar la categoría: $e'),
+        ),
+      );
+    }
   }
 
   @override
@@ -117,6 +132,7 @@ class _NuevaCategoriaState extends State<NuevaCategoria> {
                       controlador: txtDescripcion,
                       maxLineas: 3,
                       maxCaracteres: 120,
+                      obligatorio: true,
                     ),
 
                     const SizedBox(height: 20),

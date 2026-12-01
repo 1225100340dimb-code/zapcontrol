@@ -5,15 +5,6 @@ const _g = ['0100111', '0110011', '0011011', '0100001', '0011101', '0111001', '0
 const _r = ['1110010', '1100110', '1101100', '1000010', '1011100', '1001110', '1010000', '1000100', '1001000', '1110100'];
 const _paridad = ['LLLLLL', 'LLGLGG', 'LLGGLG', 'LLGGGL', 'LGLLGG', 'LGGLLG', 'LGGGLL', 'LGLGLG', 'LGLGGL', 'LGGLGL'];
 
-/// Recibe 12 dígitos y devuelve el EAN-13 completo (con dígito verificador).
-String generarEan13(String doce) {
-  var suma = 0;
-  for (int i = 0; i < 12; i++) {
-    final d = int.parse(doce[i]);
-    suma += i.isEven ? d : d * 3;
-  }
-  return '$doce${(10 - suma % 10) % 10}';
-}
 
 String _bits(String ean) {
   final d = ean.split('').map(int.parse).toList();

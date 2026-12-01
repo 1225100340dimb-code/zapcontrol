@@ -249,7 +249,6 @@ class PantallaDetalleUsuario extends StatelessWidget {
           ),
           const SizedBox(height: 12),
 
-          // Botón: Cambiar contraseña
           SizedBox(
             width: double.infinity,
             child: TextButton(
@@ -274,7 +273,6 @@ class PantallaDetalleUsuario extends StatelessWidget {
           ),
           const SizedBox(height: 12),
 
-          // Botón: Eliminar usuario
           SizedBox(
             width: double.infinity,
             child: TextButton(

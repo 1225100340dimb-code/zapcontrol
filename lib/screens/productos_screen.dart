@@ -1,52 +1,49 @@
 import 'package:flutter/material.dart';
 import 'package:zapcontrol/core/style_colors.dart';
 import 'package:zapcontrol/data/carrito_data.dart';
-import 'package:zapcontrol/data/productos_data.dart';
 import 'package:zapcontrol/models/producto.dart';
 import 'package:zapcontrol/models/producto_color.dart';
 import 'package:zapcontrol/screens/pantalla_nuevo_producto.dart';
 import 'package:zapcontrol/screens/venta_screen.dart';
+import 'package:zapcontrol/services/api.dart';
 import 'package:zapcontrol/services/servicio_auth.dart';
 import 'package:zapcontrol/widgets/producto_card.dart';
 
 class ProductosScreen extends StatefulWidget {
-  const ProductosScreen({
-    super.key,
-  });
+  const ProductosScreen({super.key});
 
   @override
   State<ProductosScreen> createState() => _ProductosScreenState();
 }
 
 class _ProductosScreenState extends State<ProductosScreen> {
+  late Future<List<Producto>> _productosFuture;
 
-  final bool esAdministrador = ServicioAuth.usuarioActual?.rol == "Administrador";
+  @override
+  void initState() {
+    super.initState();
+    _productosFuture = Api.obtenerProductosCompletos();
+  }
+
+  void _recargarProductos() {
+    setState(() {
+      _productosFuture = Api.obtenerProductosCompletos();
+    });
+  }
+
+  final bool esAdministrador =
+      ServicioAuth.usuarioActual?.rol == "Administrador";
+
   final bool esGerente = ServicioAuth.usuarioActual?.rol == "Gerente";
 
   String _categoriaSeleccionada = "Todos";
 
   final List<String> _categorias = ["Todos", "Deportivo", "Casual", "Escolar"];
+
   String _busqueda = '';
 
   @override
   Widget build(BuildContext context) {
-    
-    // 1. Expande los productos por sus colores
-    final productosExpandidos = productos.expand((producto) {
-      return producto.colores.map((colorObj) => {
-        'producto': producto,
-        'colorObj': colorObj,
-      });
-    });
-
-    // 2. Filtra la lista expandida
-    final productosFiltrados = productosExpandidos.where((item) {
-      final producto = item['producto'] as Producto;
-      final bool coincideNombre = producto.marca.toLowerCase().contains(_busqueda.toLowerCase());
-      final bool coincideCategoria = _categoriaSeleccionada == 'Todos' || producto.categoria == _categoriaSeleccionada;
-      return coincideNombre && coincideCategoria;
-    }).toList();
-
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
@@ -64,7 +61,12 @@ class _ProductosScreenState extends State<ProductosScreen> {
             const Text('Productos'),
           ],
         ),
-        titleTextStyle: const TextStyle(fontWeight: FontWeight.bold, letterSpacing: 1, color: Colors.black, fontSize: 22),
+        titleTextStyle: const TextStyle(
+          fontWeight: FontWeight.bold,
+          letterSpacing: 1,
+          color: Colors.black,
+          fontSize: 22,
+        ),
         actions: [
           if (esAdministrador || esGerente)
             IconButton(
@@ -75,7 +77,9 @@ class _ProductosScreenState extends State<ProductosScreen> {
                   MaterialPageRoute(
                     builder: (context) => PantallaNuevoProducto(),
                   ),
-                );
+                ).then((_) {
+                  _recargarProductos();
+                });
               },
             ),
           Stack(
@@ -84,17 +88,15 @@ class _ProductosScreenState extends State<ProductosScreen> {
                 onPressed: () {
                   Navigator.push(
                     context,
-                    MaterialPageRoute(
-                      builder: (context) => VentaScreen(),
-                    ),
+                    MaterialPageRoute(builder: (context) => VentaScreen()),
                   );
-                }, 
-                icon: const Icon(Icons.shopping_cart_outlined), 
+                },
+                icon: const Icon(Icons.shopping_cart_outlined),
                 iconSize: 35,
               ),
               Positioned(
-                bottom: 30, 
-                left: 23,  
+                bottom: 30,
+                left: 23,
                 child: Container(
                   width: 15,
                   height: 15,
@@ -104,27 +106,26 @@ class _ProductosScreenState extends State<ProductosScreen> {
                   ),
                   child: Center(
                     child: Text(
-                      "${CarritoData.carrito.length}", 
+                      "${CarritoData.carrito.length}",
                       style: const TextStyle(
-                        color: Colors.white, 
-                        fontSize: 10, 
+                        color: Colors.white,
+                        fontSize: 10,
                         fontWeight: FontWeight.bold,
-                      ), 
+                      ),
                       textAlign: TextAlign.center,
                     ),
                   ),
-                ), 
+                ),
               ),
             ],
-          )
+          ),
         ],
       ),
       body: Padding(
         padding: const EdgeInsets.all(12.0),
         child: Column(
           children: [
-            
-            // Buscador
+            // Buscador.
             TextField(
               decoration: InputDecoration(
                 filled: true,
@@ -145,12 +146,11 @@ class _ProductosScreenState extends State<ProductosScreen> {
 
             const SizedBox(height: 16),
 
-            // Categorías horizontales
+            // Categorías horizontales.
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: _categorias.map((cat) {
-                  // Evaluamos si este botón en particular es el seleccionado
                   final bool esSeleccionado = _categoriaSeleccionada == cat;
 
                   return Padding(
@@ -158,16 +158,19 @@ class _ProductosScreenState extends State<ProductosScreen> {
                     child: ElevatedButton(
                       onPressed: () {
                         setState(() {
-                          // Al presionar, este botón pasa a ser el activo
                           _categoriaSeleccionada = cat;
                         });
-                      }, 
+                      },
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: esSeleccionado ? StyleColors.resaltado : StyleColors.fondo,
-                        foregroundColor: esSeleccionado ? Colors.white : Colors.black87,
+                        backgroundColor: esSeleccionado
+                            ? StyleColors.resaltado
+                            : StyleColors.fondo,
+                        foregroundColor: esSeleccionado
+                            ? Colors.white
+                            : Colors.black87,
                         elevation: 0,
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(20), 
+                          borderRadius: BorderRadius.circular(20),
                         ),
                       ),
                       child: Text(cat),
@@ -180,19 +183,86 @@ class _ProductosScreenState extends State<ProductosScreen> {
             const SizedBox(height: 16),
 
             Expanded(
-              child: ListView.builder(
-                itemCount: productosFiltrados.length, // <-- Aquí le decimos cuántas tarjetas dibujar (ej. 6 tarjetas)
-                itemBuilder: (BuildContext context, int index) {
-                  
-                  // Sacamos el elemento actual de la lista plana
-                  final item = productosFiltrados[index];
-                  final producto = item['producto'] as Producto;
-                  final colorObj = item['colorObj'] as ProductoColor;
+              child: FutureBuilder<List<Producto>>(
+                future: _productosFuture,
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
 
-                  // Dibujamos la tarjeta pasándole su producto y su color específico
-                  return ProductoCard(
-                    producto: producto, 
-                    productoColor: colorObj,
+                  if (snapshot.hasError) {
+                    return Center(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(
+                            Icons.error_outline,
+                            color: Colors.red,
+                            size: 40,
+                          ),
+                          const SizedBox(height: 10),
+                          Text(
+                            snapshot.error.toString().replaceFirst(
+                              'Exception: ',
+                              '',
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 10),
+                          ElevatedButton(
+                            onPressed: _recargarProductos,
+                            child: const Text('Reintentar'),
+                          ),
+                        ],
+                      ),
+                    );
+                  }
+
+                  final productos = snapshot.data ?? [];
+
+                  // Expandimos cada producto por sus colores.
+                  final productosExpandidos = productos.expand((producto) {
+                    return producto.colores.map((colorObj) {
+                      return {'producto': producto, 'colorObj': colorObj};
+                    });
+                  }).toList();
+
+                  // Filtros de búsqueda y categoría.
+                  final productosFiltrados = productosExpandidos.where((item) {
+                    final producto = item['producto'] as Producto;
+
+                    final coincideNombre =
+                        ('${producto.marca} ${producto.modelo}')
+                            .toLowerCase()
+                            .contains(_busqueda.toLowerCase());
+
+                    final coincideCategoria =
+                        _categoriaSeleccionada == 'Todos' ||
+                        producto.categoria == _categoriaSeleccionada;
+
+                    return coincideNombre && coincideCategoria;
+                  }).toList();
+
+                  if (productosFiltrados.isEmpty) {
+                    return const Center(
+                      child: Text('No se encontraron productos'),
+                    );
+                  }
+
+                  return ListView.builder(
+                    itemCount: productosFiltrados.length,
+                    itemBuilder: (context, index) {
+                      final item = productosFiltrados[index];
+
+                      final producto = item['producto'] as Producto;
+
+                      final colorObj = item['colorObj'] as ProductoColor;
+
+                      return ProductoCard(
+                        producto: producto,
+                        colorProducto: colorObj,
+                      );
+                    },
                   );
                 },
               ),

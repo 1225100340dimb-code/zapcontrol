@@ -12,20 +12,19 @@ class CustomNavigationBar extends StatefulWidget {
 }
 
 class _CustomNavigationBarState extends State<CustomNavigationBar> {
-
   int _indiceActual = 0;
-  final bool esAdministrador = ServicioAuth.usuarioActual?.rol == "Administrador";
-  
+  final bool esAdministrador =
+      ServicioAuth.usuarioActual?.rol == "Administrador";
+
   @override
   Widget build(BuildContext context) {
-
     final List<Widget> _paguinas = [
       const PantallaInicio(),
       ProductosScreen(),
       const VentaScreen(),
-      if(esAdministrador) const PantallaMasOpciones(),
+      if (esAdministrador) const PantallaMasOpciones(),
     ];
-    
+
     return NavigationBar(
       onDestinationSelected: (int index) {
         setState(() {
@@ -55,12 +54,12 @@ class _CustomNavigationBarState extends State<CustomNavigationBar> {
           label: 'Ventas',
         ),
 
-        if(esAdministrador) 
+        if (esAdministrador)
           const NavigationDestination(
-          selectedIcon: Icon(Icons.more_horiz),
-          icon: Icon(Icons.more_horiz),
-          label: 'Más',
-        ),
+            selectedIcon: Icon(Icons.more_horiz),
+            icon: Icon(Icons.more_horiz),
+            label: 'Más',
+          ),
       ],
     );
   }
